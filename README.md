@@ -93,3 +93,12 @@ No API keys or secrets are required for this version.
 - Filters common numeric noise such as years and long numeric values next to generic `Code` labels, while allowing numeric values next to specific labels such as `Creator Key` or `Access Code`.
 - Results include a short extraction-method note and confidence remains heuristic. No code is validated as working.
 - No JavaScript execution, timer automation, CAPTCHA solving, mandatory-ad/task completion, authentication, or access-control bypass is added.
+
+
+## Version 1.6 – Link4m code-input page classification
+
+- Expands Link4m hostname recognition beyond `link4m.net` to the `link4m.<suffix>` domain family, including common multi-part suffixes and subdomains, while avoiding lookalike hosts that merely contain the text `link4m`.
+- Classifies recognized Link4m pages as **code-input pages** (pages where a user enters a code), based on the user's confirmed workflow for this project. They are not labeled as code-source pages.
+- Marks discovered links on recognized Link4m domains as code-input destinations in the frontend.
+- This is a domain-based workflow classification, not proof that every page is currently reachable or that a code can be retrieved. Non-Link4m pages remain unclassified unless their public content provides other evidence.
+- Static HTML analysis and all existing security limits remain unchanged. No CAPTCHA, timer, mandatory-ad, login, or access-control bypass is added.
