@@ -225,6 +225,9 @@ function renderFlowResult(data) {
     const code = document.createElement("code");
     code.textContent = item.value;
     li.append(label, code);
+    const confidence = document.createElement("small");
+    confidence.textContent = " — Độ tin cậy: " + (item.confidence || "Chưa phân loại") + " · Nguồn: " + (item.extractionMethod || "Nhãn văn bản công khai");
+    li.append(confidence);
     if (item.context) {
       const context = document.createElement("small");
       context.textContent = " — " + item.context;
