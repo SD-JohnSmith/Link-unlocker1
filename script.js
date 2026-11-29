@@ -199,7 +199,7 @@ function renderFlowResult(data) {
   if (a.platform && a.platform.id === "link4m") {
     const platformNote = document.createElement("p");
     platformNote.className = "result-disclaimer";
-    platformNote.textContent = a.platform.message;
+    platformNote.textContent = (a.platform.roleLabel ? a.platform.roleLabel + ": " : "") + a.platform.message;
     el.append(platformNote);
   }
 
@@ -253,7 +253,7 @@ function renderFlowResult(data) {
     link.href = item.href;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = item.label + " — " + item.href;
+    link.textContent = item.label + (item.platformRole === "code_input" ? " — Trang yêu cầu mã" : "") + " — " + item.href;
     li.append(link);
     li.append(makeCopyButton(item.href, "Sao chép URL"));
   });
