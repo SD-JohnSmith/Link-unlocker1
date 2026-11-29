@@ -336,10 +336,10 @@ function findCreatorKeys(html) {
 function extractFlowLinks(html, pageUrl) {
   const links = [];
   const seen = new Set();
-  const anchorPattern = /<a\\b([^>]*?)>([\\s\\S]*?)<\\/a>/gi;
+  const anchorPattern = /<a\b([^>]*?)>([\s\S]*?)<\/a>/gi;
   for (const match of html.matchAll(anchorPattern)) {
     const attrs = match[1] || "";
-    const hrefMatch = attrs.match(/\\bhref\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i);
+    const hrefMatch = attrs.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
     if (!hrefMatch) continue;
     const rawHref = decodeHtmlEntities(hrefMatch[1] || hrefMatch[2] || hrefMatch[3] || "").trim();
     if (!rawHref || /^(?:javascript|data|mailto|tel):/i.test(rawHref)) continue;
@@ -350,7 +350,7 @@ function extractFlowLinks(html, pageUrl) {
     const href = target.toString();
     if (seen.has(href)) continue;
     seen.add(href);
-    const label = decodeHtmlEntities((match[2] || "").replace(/<[^>]+>/g, " ")).replace(/\\s+/g, " ").trim().slice(0, 120);
+    const label = decodeHtmlEntities((match[2] || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 120);
     links.push({ href, label: label || "Liên kết không có nhãn" });
     if (links.length >= 30) break;
   }
@@ -360,14 +360,14 @@ function extractFlowLinks(html, pageUrl) {
 function analyzePublicFlowPage(html, pageUrl) {
   const title = extractPageTitle(html);
   const visibleText = decodeHtmlEntities(
-    html.replace(/<!--[\\s\\S]*?-->/g, " ")
-      .replace(/<(script|style|template|noscript)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ")
-      .replace(/<(?:br|\\/p|\\/div|\\/li|\\/section|\\/article|\\/h[1-6])\\b[^>]*>/gi, "\\n")
+    html.replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<(script|style|template|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<(?:br|\/p|\/div|\/li|\/section|\/article|\/h[1-6])\b[^>]*>/gi, "\n")
       .replace(/<[^>]+>/g, " ")
-  ).replace(/[ \\t]+/g, " ").replace(/\\s*\\n\\s*/g, "\\n").replace(/\\n{2,}/g, "\\n").trim();
+  ).replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").replace(/\n{2,}/g, "\n").trim();
 
   const timers = [];
-  const timerPattern = /(?:\\b(\\d{1,3})\\s*(?:seconds?|secs?|giây|s)\\b|\\b(?:wait|waiting|đợi|chờ)\\s*(?:for\\s*)?(\\d{1,3})\\s*(?:seconds?|secs?|giây|s)\\b)/gi;
+  const timerPattern = /(?:\b(\d{1,3})\s*(?:seconds?|secs?|giây|s)\b|\b(?:wait|waiting|đợi|chờ)\s*(?:for\s*)?(\d{1,3})\s*(?:seconds?|secs?|giây|s)\b)/gi;
   for (const match of visibleText.matchAll(timerPattern)) {
     const seconds = Number(match[1] || match[2]);
     if (seconds > 0 && seconds <= 3600 && !timers.includes(seconds)) timers.push(seconds);
@@ -384,11 +384,11 @@ function analyzePublicFlowPage(html, pageUrl) {
   for (const [id, pattern] of checks) if (pattern.test(visibleText) || (id === "captcha" && /captcha|recaptcha|hcaptcha/i.test(html))) signals.push(id);
 
   const buttons = [];
-  const buttonPattern = /<(?:button|input)\\b([^>]*)>(?:([\\s\\S]*?)<\\/button>)?/gi;
+  const buttonPattern = /<(?:button|input)\b([^>]*)>(?:([\s\S]*?)<\/button>)?/gi;
   for (const match of html.matchAll(buttonPattern)) {
     const attrs = match[1] || "";
-    const value = (attrs.match(/\\bvalue\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i) || []);
-    const label = decodeHtmlEntities((match[2] || value[1] || value[2] || value[3] || attrs.match(/\\baria-label\\s*=\\s*(?:"([^"]*)"|'([^']*)')/i)?.[1] || "").replace(/<[^>]+>/g, " ")).replace(/\\s+/g, " ").trim();
+    const value = (attrs.match(/\bvalue\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i) || []);
+    const label = decodeHtmlEntities((match[2] || value[1] || value[2] || value[3] || attrs.match(/\baria-label\s*=\s*(?:"([^"]*)"|'([^']*)')/i)?.[1] || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
     if (label && !buttons.includes(label)) buttons.push(label.slice(0, 100));
     if (buttons.length >= 20) break;
   }
