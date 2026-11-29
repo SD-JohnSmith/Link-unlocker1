@@ -303,11 +303,12 @@ function findCreatorKeys(html) {
       .replace(/<[^>]+>/g, " ")
   ).replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").replace(/\n{2,}/g, "\n").trim();
 
+  const label = "\\b(creator\\s+key|access\\s+code|passcode|password|voucher\\s+code|coupon\\s+code|mã(?:\\s+(?:truy\\s+cập|mở\\s+khóa|mở\\s+khoá|khóa|khoá))?|key|code)\\b";
+  const token = "([A-Za-z0-9][A-Za-z0-9_-]{3,63})";
   const patterns = [
-    { regex: /((?:creator\s+key|access\s+code|passcode|password|voucher\s+code|coupon\s+code|mã(?:\s+(?:truy\s+cập|mở\s+khóa|mở\s+khoá|khóa|khoá))?|key|code))\s*(?::|：|=|–|-)\s*([A-Za-z0-9][A-Za-z0-9_-]{3,63})/gi, confidence: "Cao" },
-    { regex: /((?:creator\s+key|access\s+code|passcode|password|voucher\s+code|coupon\s+code|mã(?:\s+(?:truy\s+cập|mở\s+khóa|mở\s+khoá|khóa|khoá))?|key|code))\s+(?:is|là)\s+([A-Za-z0-9][A-Za-z0-9_-]{3,63})/gi, confidence: "Cao" },
-    { regex: /((?:creator\s+key|access\s+code|passcode|password|voucher\s+code|coupon\s+code|mã(?:\s+(?:truy\s+cập|mở\s+khóa|mở\s+khoá|khóa|khoá))?|key|code))\s*\n\s*([A-Za-z0-9][A-Za-z0-9_-]{3,63})/gi, confidence: "Cao" },
-    { regex: /\b(KEY|CODE)\s+([A-Za-z0-9][A-Za-z0-9_-]{3,63})\b/gi, confidence: "Trung bình" }
+    { regex: new RegExp(label + "\\s*(?::|：|=|–|-)\\s*" + token, "gi") },
+    { regex: new RegExp(label + "\\s+(?:is|là)\\s+" + token, "gi") },
+    { regex: new RegExp(label + "\\s*\\n\\s*" + token, "gi") }
   ];
 
   const matches = [];
@@ -315,8 +316,12 @@ function findCreatorKeys(html) {
   for (const pattern of patterns) {
     for (const match of visibleText.matchAll(pattern.regex)) {
       const labelText = (match[1] || "").replace(/\s+/g, " ").trim();
-      const code = match[2];
+      const code = (match[2] || "").trim();
       if (!code || seen.has(code.toLowerCase())) continue;
+      const numericOnly = /^\d+$/.test(code);
+      const isYear = numericOnly && /^(?:19|20)\d{2}$/.test(code);
+      const specificLabel = /creator\s+key|access\s+code|passcode|password|voucher\s+code|coupon\s+code|mã/i.test(labelText);
+      if (isYear || (numericOnly && code.length >= 5 && !specificLabel)) continue;
       seen.add(code.toLowerCase());
       const from = Math.max(0, match.index - 42);
       const to = Math.min(visibleText.length, match.index + match[0].length + 48);
@@ -324,14 +329,14 @@ function findCreatorKeys(html) {
         value: code,
         label: labelText,
         context: visibleText.slice(from, to).replace(/\s+/g, " ").trim(),
-        confidence: pattern.confidence
+        confidence: specificLabel ? "Cao" : "Trung bình",
+        extractionMethod: "Nhãn công khai trong HTML tĩnh"
       });
       if (matches.length >= 10) return matches;
     }
   }
   return matches;
 }
-
 
 function extractFlowLinks(html, pageUrl) {
   const links = [];
@@ -397,6 +402,7 @@ function analyzePublicFlowPage(html, pageUrl) {
   return {
     pageTitle: title,
     pageUrl,
+    platform: isLink4mHost(new URL(pageUrl).hostname) ? { id: "link4m", name: "Link4m", path: new URL(pageUrl).pathname, message: "Đã nhận diện theo tên miền Link4m; các đường dẫn khác nhau sau tên miền đều được phân tích nếu trang trả về HTML/văn bản công khai." } : null,
     links: extractFlowLinks(html, pageUrl),
     buttons,
     timers,
