@@ -35,8 +35,12 @@ async function callApi(path, url, resultId, buttonId) {
       method: "POST", headers: {"Content-Type":"application/json"},
       body: JSON.stringify({url})
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.ok) throw new Error(data.error || "Máy chủ không thể xử lý yêu cầu.");
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data || !data.ok) {
+      const message = data?.error || ("Máy chủ trả về HTTP " + response.status + ".");
+      const requestRef = data?.requestId ? " (Mã yêu cầu: " + data.requestId + ")" : "";
+      throw new Error(message + requestRef);
+    }
     const el = $(resultId); el.className = "result success"; el.replaceChildren();
     if (path === "/api/resolve") {
       const title = document.createElement("b"); title.textContent = "URL đích: ";
@@ -48,7 +52,12 @@ async function callApi(path, url, resultId, buttonId) {
       data.keys.forEach(key => { const p=document.createElement("p"); p.textContent=key; el.append(p); });
       if (!data.keys.length) { const p=document.createElement("p"); p.textContent="Trang có thể không công khai mã trong HTML hoặc cần kiểm tra thủ công theo hướng dẫn của creator."; el.append(p); }
     }
-  } catch (err) { setResult(resultId, err.message || "Có lỗi kết nối. Hãy kiểm tra Worker URL và thử lại.", true); }
+  } catch (err) {
+    const message = err instanceof TypeError
+      ? "Không kết nối được máy chủ API. Hãy kiểm tra kết nối mạng và Worker URL."
+      : (err.message || "Có lỗi khi xử lý yêu cầu. Vui lòng thử lại.");
+    setResult(resultId, message, true);
+  }
   finally { button.disabled = false; button.innerHTML = path === "/api/resolve" ? 'Kiểm tra liên kết <span>→</span>' : 'Tìm mã công khai <span>→</span>'; }
 }
 $("resolveBtn").addEventListener("click", () => callApi("/api/resolve", $("linkInput").value.trim(), "resolveResult", "resolveBtn"));
