@@ -13,7 +13,7 @@
     <a class="brand" href="./" aria-label="Link Unlocker trang chủ"><span class="brand-mark">L</span><span>Link <b>Unlocker</b></span></a>
     <div class="top-actions">
       <button id="themeToggle" class="icon-button" type="button" aria-label="Đổi giao diện">☼</button>
-      <span class="version">BETA 1.3</span>
+      <span class="version">BETA 1.4</span>
     </div>
   </header>
 
@@ -21,7 +21,7 @@
     <section class="hero">
       <div class="eyebrow"><span class="status-dot"></span> SIMPLE LINK TOOLS</div>
       <h1>Mở lối đến <span>liên kết</span> của bạn.</h1>
-      <p class="hero-copy">Kiểm tra chuyển hướng HTTP/HTTPS, nhận diện Link4m và tìm mã được chia sẻ công khai từ nguồn creator cho phép.</p>
+      <p class="hero-copy">Kiểm tra chuyển hướng, nhận diện Link4m và phân tích từng trang HTML công khai để tìm liên kết và mã được phép chia sẻ.</p>
     </section>
 
     <section class="tool-grid">
@@ -42,6 +42,16 @@
       </article>
     </section>
 
+
+    <section class="panel flow-panel">
+      <div class="panel-heading"><span class="tool-icon">⌕</span><div><h2>Link4m Flow Analyzer</h2><p>Phân tích HTML công khai, liên kết, nút, bộ đếm và mã trên từng trang</p></div></div>
+      <label for="flowInput">URL của trang cần phân tích</label>
+      <input id="flowInput" type="url" placeholder="Dán URL Link4m hoặc trang trung gian">
+      <button id="flowBtn" class="primary-button" type="button">Phân tích trang <span>→</span></button>
+      <div id="flowResult" class="result" aria-live="polite">Nhập URL Link4m ban đầu hoặc URL của trang trung gian để phân tích từng bước.</div>
+      <p class="flow-help">Nếu tìm thấy trang tiếp theo, bạn có thể mở URL và dán URL đó vào đây để phân tích tiếp. Công cụ không tự hoàn thành thời gian chờ hay điều kiện truy cập.</p>
+    </section>
+
     <section class="notice">
       <div class="notice-icon">ⓘ</div>
       <div><b>Giới hạn an toàn</b><p>Link Unlocker nhận diện Link4m, kiểm tra chuyển hướng web thông thường và tìm nội dung công khai/được creator cho phép. Công cụ không vượt CAPTCHA, quảng cáo bắt buộc, đăng nhập, thanh toán, paywall hoặc cơ chế bảo vệ; không lấy mã riêng tư.</p></div>
@@ -55,7 +65,7 @@
       <p id="apiStatus" class="small-status" aria-live="polite">Chưa cấu hình máy chủ.</p>
     </section>
 
-    <footer><span>© 2026 Link Unlocker</span><span>Built for the open web · v1.3</span></footer>
+    <footer><span>© 2026 Link Unlocker</span><span>Built for the open web · v1.4</span></footer>
   </main>
   <script src="script.js"></script>
 </body>
