@@ -253,7 +253,7 @@ function renderFlowResult(data) {
     link.href = item.href;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = item.label + (item.platformRole === "code_input" ? " — Trang yêu cầu mã" : "") + " — " + item.href;
+    link.textContent = item.label + (item.platformRole === "code_input" ? " — Có khả năng là trang nhập mã" : item.platformRole === "link4m_platform" ? " — Trang thuộc Link4m (chưa xác định vai trò)" : "") + " — " + item.href;
     li.append(link);
     li.append(makeCopyButton(item.href, "Sao chép URL"));
   });
