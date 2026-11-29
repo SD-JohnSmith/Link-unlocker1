@@ -333,7 +333,7 @@ function findCreatorKeys(html) {
 }
 
 function isLink4mHost(hostname) {
-  const host = hostname.toLowerCase().replace(/\\.$/, "");
+  const host = hostname.toLowerCase().replace(/\.$/, "");
   return host === "link4m.net" || host.endsWith(".link4m.net");
 }
 
