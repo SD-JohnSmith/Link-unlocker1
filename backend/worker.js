@@ -414,7 +414,7 @@ function analyzePublicFlowPage(html, pageUrl) {
 
 function isLink4mHost(hostname) {
   const host = hostname.toLowerCase().replace(/\.$/, "");
-  return /^(?:[a-z0-9-]+\\.)*link4m\\.[a-z]{2,}(?:\\.[a-z]{2,})?$/.test(host);
+  return /^(?:[a-z0-9-]+\.)*link4m\.[a-z]{2,}(?:\.[a-z]{2,})?$/.test(host);
 }
 
 function getPlatformGuidance(inputUrl, finalUrl, hops) {
