@@ -24,3 +24,16 @@ body.light{color-scheme:light;--bg:#f3f6fc;--surface:#fff;--surface2:#eef2ff;--t
 .platform-guidance p{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.55}
 .platform-guidance.manual{border-color:#d69a4a66}
 .platform-guidance.resolved{border-color:#55d6a166}
+
+/* Link Unlocker 1.4 – Flow Analyzer */
+.flow-panel{margin-top:18px}
+.flow-help{margin:10px 0 0;color:var(--muted);font-size:11px;line-height:1.6}
+.flow-section-title{font-size:12px;color:var(--text);margin:14px 0 6px}
+.flow-list{margin:5px 0 0;padding-left:18px;color:var(--text)}
+.flow-list li{margin:7px 0;overflow-wrap:anywhere}
+.flow-list small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.flow-list .copy-button{display:inline-block;margin:5px 5px 0 0}
+.flow-list a{overflow-wrap:anywhere}
+#flowResult details{margin-top:12px;color:var(--muted)}
+#flowResult summary{cursor:pointer;color:var(--accent2)}
+#flowResult details p{white-space:pre-wrap;font-size:11px}
