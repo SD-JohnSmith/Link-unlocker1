@@ -226,13 +226,6 @@ function renderFlowResult(data) {
     el.append(guidanceList);
   }
 
-  if (a.platform && a.platform.id === "link4m") {
-    const platformNote = document.createElement("p");
-    platformNote.className = "result-disclaimer";
-    platformNote.textContent = (a.platform.roleLabel ? a.platform.roleLabel + ": " : "") + a.platform.message;
-    el.append(platformNote);
-  }
-
   const addSection = (headingText, items, formatter) => {
     if (!items || !items.length) return;
     const h = document.createElement("h3");
