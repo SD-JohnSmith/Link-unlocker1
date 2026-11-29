@@ -16,3 +16,11 @@ body.light{color-scheme:light;--bg:#f3f6fc;--surface:#fff;--surface2:#eef2ff;--t
 .key-match-meta{margin-top:6px;font-size:10px;color:var(--muted)}
 .key-match-context{margin:7px 0;font-size:11px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
 .result-disclaimer{font-size:10px;color:var(--muted);margin:10px 0 0}
+
+
+/* Link Unlocker 1.3 – platform guidance */
+.platform-guidance{margin-top:12px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--text)}
+.platform-guidance b{display:block;font-size:11px}
+.platform-guidance p{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.55}
+.platform-guidance.manual{border-color:#d69a4a66}
+.platform-guidance.resolved{border-color:#55d6a166}
