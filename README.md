@@ -84,3 +84,12 @@ No API keys or secrets are required for this version.
 - This is static HTML analysis only. It does not execute third-party JavaScript, run browser interactions, simulate scrolling, wait through or defeat timers, click mandatory ads/tasks, solve CAPTCHA, authenticate, or bypass access controls.
 - Timer and page-signal detection are heuristic text matches, not proof of the site's actual state or a guarantee that a code is obtainable.
 - The analyzer reuses the existing URL validation, content type checks, 800 KB page cap, 10-second timeout, request-size cap, CORS policy, rate limiter, and request logging. Source redirects are not followed automatically.
+
+## Version 1.5 – Link4m path compatibility and code-noise filtering
+
+- The analyzer recognizes Link4m by hostname, not by a fixed `/go/<id>` path. Different path suffixes under `link4m.net` and its subdomains can be submitted independently, provided the supplied URL returns public HTML/text without a blocked source redirect.
+- The analyzer response identifies Link4m pages and reports the submitted path for clarity.
+- Creator-code extraction now requires an explicit visible label boundary, preventing false matches inside words such as `zipcode`.
+- Filters common numeric noise such as years and long numeric values next to generic `Code` labels, while allowing numeric values next to specific labels such as `Creator Key` or `Access Code`.
+- Results include a short extraction-method note and confidence remains heuristic. No code is validated as working.
+- No JavaScript execution, timer automation, CAPTCHA solving, mandatory-ad/task completion, authentication, or access-control bypass is added.
