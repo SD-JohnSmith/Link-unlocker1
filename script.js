@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const API_KEY = "link-unlocker-api";
-const savedApi = localStorage.getItem(API_KEY) || "";
+const savedApi = localStorage.getItem(API_KEY) || "https://link-unlocker-api.dangdntn8.workers.dev";
+if (!localStorage.getItem(API_KEY)) localStorage.setItem(API_KEY, savedApi);
 $("apiInput").value = savedApi;
 $("apiStatus").textContent = savedApi ? "Đã lưu địa chỉ máy chủ." : "Chưa cấu hình máy chủ.";
 
