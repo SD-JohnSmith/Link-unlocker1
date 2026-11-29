@@ -179,3 +179,121 @@ $("saveApiBtn").addEventListener("click", () => {
 });
 $("resolveBtn").addEventListener("click", () => callApi("/api/resolve", $("linkInput").value.trim(), "resolveResult", "resolveBtn"));
 $("keyBtn").addEventListener("click", () => callApi("/api/key", $("keyInput").value.trim(), "keyResult", "keyBtn"));
+
+
+function renderFlowResult(data) {
+  const el = $("flowResult");
+  el.className = "result success";
+  el.replaceChildren();
+  const a = data.analysis || {};
+  const title = document.createElement("b");
+  title.textContent = "Trang đã phân tích: " + (a.pageTitle || "Không có tiêu đề");
+  el.append(title);
+
+  const summary = document.createElement("p");
+  summary.textContent = "Đã phân tích HTML tĩnh công khai. Không thực thi mã JavaScript của trang.";
+  el.append(summary);
+
+  const addSection = (headingText, items, formatter) => {
+    if (!items || !items.length) return;
+    const h = document.createElement("h3");
+    h.className = "flow-section-title";
+    h.textContent = headingText;
+    el.append(h);
+    const list = document.createElement("ul");
+    list.className = "flow-list";
+    items.forEach(item => {
+      const li = document.createElement("li");
+      formatter(li, item);
+      list.append(li);
+    });
+    el.append(list);
+  };
+
+  addSection("Mã có thể nhận diện", a.matches, (li, item) => {
+    const label = document.createElement("b");
+    label.textContent = (item.label || "Mã công khai") + ": ";
+    const code = document.createElement("code");
+    code.textContent = item.value;
+    li.append(label, code);
+    if (item.context) {
+      const context = document.createElement("small");
+      context.textContent = " — " + item.context;
+      li.append(context);
+    }
+    li.append(makeCopyButton(item.value));
+  });
+  addSection("Bộ đếm được phát hiện", a.timers, (li, seconds) => {
+    li.textContent = seconds + " giây (nhận diện từ văn bản; không xác nhận trạng thái bộ đếm thực tế)";
+  });
+  addSection("Dấu hiệu quy trình", a.signals, (li, signal) => {
+    const names = {
+      captcha: "Có dấu hiệu CAPTCHA/xác minh",
+      ad_or_task: "Có dấu hiệu quảng cáo hoặc nhiệm vụ",
+      login_or_access: "Có dấu hiệu đăng nhập/kiểm soát truy cập",
+      scroll_instruction: "Có hướng dẫn cuộn trang"
+    };
+    li.textContent = names[signal] || signal;
+  });
+  addSection("Nút hoặc điều khiển được nhận diện", a.buttons, (li, label) => { li.textContent = label; });
+  addSection("Liên kết công khai tìm thấy", a.links, (li, item) => {
+    const link = document.createElement("a");
+    link.href = item.href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = item.label + " — " + item.href;
+    li.append(link);
+    li.append(makeCopyButton(item.href, "Sao chép URL"));
+  });
+
+  if ((!a.matches || !a.matches.length) && (!a.links || !a.links.length)) {
+    const note = document.createElement("p");
+    note.textContent = "Chưa tìm thấy mã hoặc liên kết phù hợp trong HTML tĩnh. Nội dung có thể được tạo động hoặc yêu cầu thao tác chính thức trên trang.";
+    el.append(note);
+  }
+  if (a.textPreview) {
+    const preview = document.createElement("details");
+    const summaryText = document.createElement("summary");
+    summaryText.textContent = "Xem trích đoạn văn bản công khai";
+    const pre = document.createElement("p");
+    pre.textContent = a.textPreview;
+    preview.append(summaryText, pre);
+    el.append(preview);
+  }
+  const notice = document.createElement("p");
+  notice.className = "result-disclaimer";
+  notice.textContent = data.limitation || "Phân tích chỉ dựa trên nội dung tĩnh công khai.";
+  el.append(notice);
+  addRequestId(el, data.requestId);
+}
+async function analyzeFlowPage() {
+  const url = $("flowInput").value.trim();
+  const api = localStorage.getItem(API_KEY);
+  if (!api) return setResult("flowResult", "Bạn cần cấu hình Worker API URL trước.", true);
+  if (!validWebUrl(url)) return setResult("flowResult", "Vui lòng nhập URL HTTP/HTTPS hợp lệ.", true);
+  const button = $("flowBtn");
+  button.disabled = true;
+  button.textContent = "Đang phân tích...";
+  setResult("flowResult", "Đang đọc HTML công khai của trang...");
+  try {
+    const response = await fetch(api + "/api/analyze", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({url})
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data || !data.ok) {
+      throw new Error(data?.error || ("Máy chủ trả về HTTP " + response.status + "."));
+    }
+    renderFlowResult(data);
+  } catch (err) {
+    setResult("flowResult", err instanceof TypeError
+      ? "Không kết nối được máy chủ API. Hãy kiểm tra mạng và Worker URL."
+      : (err.message || "Không thể phân tích trang."), true);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Phân tích trang <span>→</span>';
+  }
+}
+
+$("flowBtn").addEventListener("click", analyzeFlowPage);
