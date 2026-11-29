@@ -331,6 +331,29 @@ function findCreatorKeys(html) {
   }
   return matches;
 }
+
+function isLink4mHost(hostname) {
+  const host = hostname.toLowerCase().replace(/\\.$/, "");
+  return host === "link4m.net" || host.endsWith(".link4m.net");
+}
+
+function getPlatformGuidance(inputUrl, finalUrl, hops) {
+  const input = new URL(inputUrl);
+  if (!isLink4mHost(input.hostname)) return null;
+
+  const final = new URL(finalUrl);
+  const stillOnLink4m = isLink4mHost(final.hostname);
+  return {
+    id: "link4m",
+    name: "Link4m",
+    status: stillOnLink4m ? "manual_required" : "public_redirect_resolved",
+    message: stillOnLink4m
+      ? "Đã nhận diện Link4m. Liên kết vẫn ở trang Link4m; có thể cần hoàn thành các bước chính thức trên trang. Link Unlocker không bỏ qua quảng cáo bắt buộc, CAPTCHA hoặc điều kiện truy cập."
+      : "Đã nhận diện Link4m và đọc được URL chuyển hướng công khai. Điều này chỉ xác nhận đích chuyển hướng, không xác nhận đã lấy được mã truy cập.",
+    redirects: hops
+  };
+}
+
 async function enforceRateLimit(request, env, pathname) {
   if (!env.LINK_UNLOCKER_LIMITER) {
     throw new AppError("Rate limiter chưa được cấu hình.", 503, "RATE_LIMIT_NOT_CONFIGURED");
@@ -381,7 +404,8 @@ export default {
 
         if (url.pathname === "/api/resolve") {
           const result = await getRedirectTarget(body.url);
-          response = json({ ok: true, ...result, requestId }, 200, origin);
+          const platform = getPlatformGuidance(body.url, result.finalUrl, result.hops);
+          response = json({ ok: true, ...result, platform, requestId }, 200, origin);
         } else {
           const html = await readPublicPage(body.url);
           const matches = findCreatorKeys(html);
