@@ -74,3 +74,13 @@ No API keys or secrets are required for this version.
 - If the URL remains on Link4m, the frontend explains that the user may need to complete the site's official steps manually.
 - Link4m guidance is informational. The tool does not automate or bypass mandatory advertising, CAPTCHA, authentication, payment, tasks, or other access conditions.
 - Existing `/api/resolve` and `/api/key` behavior remains backward-compatible; the resolver adds an optional `platform` object for recognized Link4m URLs.
+
+
+## Version 1.4 – Link4m Flow Analyzer
+
+- Adds `POST /api/analyze` to inspect one user-supplied public HTML/text page at a time.
+- Extracts up to 30 unique HTTP/HTTPS anchor links, visible button labels, simple timer expressions, heuristic flow signals (CAPTCHA, ad/task, login/access, scroll instructions), page title, text preview, and clearly labeled public code candidates.
+- The frontend displays the analysis and lets the user open/copy discovered public links, then submit a next page manually for analysis.
+- This is static HTML analysis only. It does not execute third-party JavaScript, run browser interactions, simulate scrolling, wait through or defeat timers, click mandatory ads/tasks, solve CAPTCHA, authenticate, or bypass access controls.
+- Timer and page-signal detection are heuristic text matches, not proof of the site's actual state or a guarantee that a code is obtainable.
+- The analyzer reuses the existing URL validation, content type checks, 800 KB page cap, 10-second timeout, request-size cap, CORS policy, rate limiter, and request logging. Source redirects are not followed automatically.
