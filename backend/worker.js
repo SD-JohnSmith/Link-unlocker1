@@ -356,10 +356,13 @@ function extractFlowLinks(html, pageUrl) {
     if (seen.has(href)) continue;
     seen.add(href);
     const label = decodeHtmlEntities((match[2] || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 120);
+    const platformRole = isLink4mCodeInputPage(href) ? "code_input" : (isLink4mHost(target.hostname) ? "link4m_platform" : null);
     links.push({
       href,
       label: label || "Liên kết không có nhãn",
-      platformRole: isLink4mCodeInputPage(href) ? "code_input" : (isLink4mHost(target.hostname) ? "link4m_platform" : null)
+      platformRole,
+      role: platformRole === "code_input" ? "destination_code_input" : platformRole === "link4m_platform" ? "destination_platform_unknown" : "destination",
+      roleLabel: platformRole === "code_input" ? "Đích có khả năng là trang nhập mã" : platformRole === "link4m_platform" ? "Đích thuộc Link4m, chưa rõ vai trò" : "Liên kết đích"
     });
     if (links.length >= 30) break;
   }
@@ -403,19 +406,46 @@ function analyzePublicFlowPage(html, pageUrl) {
   }
 
   const keys = findCreatorKeys(html);
-  return {
-    pageTitle: title,
-    pageUrl,
-    platform: isLink4mHost(new URL(pageUrl).hostname) ? {
+  const sourceUrl = new URL(pageUrl);
+  const sourcePlatform = isLink4mHost(sourceUrl.hostname) ? {
       id: "link4m",
       name: "Link4m",
       role: isLink4mCodeInputPage(pageUrl, html, visibleText) ? "code_input" : "platform_page",
       roleLabel: isLink4mCodeInputPage(pageUrl, html, visibleText) ? "Trang có khả năng yêu cầu mã" : "Trang thuộc nền tảng Link4m",
       path: new URL(pageUrl).pathname,
       message: isLink4mCodeInputPage(pageUrl, html, visibleText)
-        ? "Trang được nhận diện là nơi có khả năng nhập mã dựa trên đường dẫn hoặc dấu hiệu công khai. Phân loại này không xác nhận mã hợp lệ."
+        ? "Trang nguồn này có dấu hiệu công khai của trang nhập mã. Đây chỉ là phân loại heuristic, không xác nhận mã hợp lệ."
         : "Đã nhận diện tên miền thuộc nền tảng Link4m, nhưng chưa đủ bằng chứng để kết luận đây là trang nhập mã. Trang chủ, đăng nhập/đăng ký và trang thông tin không bị gắn nhãn nhập mã."
-    } : null,
+    } : null;
+  const flowGuidance = [];
+  if (signals.includes("captcha")) flowGuidance.push({
+    signal: "captcha",
+    instruction: "Nếu trang chính thức yêu cầu CAPTCHA/xác minh, hãy tự thực hiện trực tiếp trên trang đó. Công cụ không giải hoặc thay thế bước xác minh."
+  });
+  if (signals.includes("ad_or_task")) flowGuidance.push({
+    signal: "ad_or_task",
+    instruction: "Nếu trang yêu cầu quảng cáo hoặc nhiệm vụ, hãy đọc điều kiện và tự quyết định có tiếp tục trên trang chính thức hay không."
+  });
+  if (signals.includes("login_or_access")) flowGuidance.push({
+    signal: "login_or_access",
+    instruction: "Nếu cần đăng nhập, chỉ đăng nhập trên đúng tên miền chính thức mà bạn tin cậy; không gửi mật khẩu hoặc mã xác minh cho công cụ."
+  });
+  if (signals.includes("scroll_instruction")) flowGuidance.push({
+    signal: "scroll_instruction",
+    instruction: "Nếu trang hướng dẫn cuộn, bạn có thể tự cuộn trang rồi gửi URL/trang tiếp theo để phân tích."
+  });
+  return {
+    pageTitle: title,
+    pageUrl,
+    sourcePage: {
+      url: pageUrl,
+      title,
+      role: "source_page",
+      roleLabel: "Trang nguồn",
+      platform: sourcePlatform
+    },
+    platform: sourcePlatform,
+    flowGuidance,
     links: extractFlowLinks(html, pageUrl),
     buttons,
     timers,
