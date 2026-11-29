@@ -110,7 +110,10 @@ function renderKeyResult(data) {
       const meta = document.createElement("div");
       meta.className = "key-match-meta";
       meta.textContent = "Mức khớp: " + (match.confidence || "Chưa phân loại");
-      card.append(label, value, meta);
+      const source = document.createElement("div");
+      source.className = "key-match-meta";
+      source.textContent = "Nguồn: " + (match.extractionMethod || "Nhãn văn bản công khai");
+      card.append(label, value, meta, source);
       if (match.context) {
         const context = document.createElement("p");
         context.className = "key-match-context";
@@ -193,6 +196,12 @@ function renderFlowResult(data) {
   const summary = document.createElement("p");
   summary.textContent = "Đã phân tích HTML tĩnh công khai. Không thực thi mã JavaScript của trang.";
   el.append(summary);
+  if (a.platform && a.platform.id === "link4m") {
+    const platformNote = document.createElement("p");
+    platformNote.className = "result-disclaimer";
+    platformNote.textContent = a.platform.message;
+    el.append(platformNote);
+  }
 
   const addSection = (headingText, items, formatter) => {
     if (!items || !items.length) return;
