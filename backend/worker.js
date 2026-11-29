@@ -356,7 +356,11 @@ function extractFlowLinks(html, pageUrl) {
     if (seen.has(href)) continue;
     seen.add(href);
     const label = decodeHtmlEntities((match[2] || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 120);
-    links.push({ href, label: label || "Liên kết không có nhãn", platformRole: isLink4mHost(target.hostname) ? "code_input" : null });
+    links.push({
+      href,
+      label: label || "Liên kết không có nhãn",
+      platformRole: isLink4mCodeInputPage(href) ? "code_input" : (isLink4mHost(target.hostname) ? "link4m_platform" : null)
+    });
     if (links.length >= 30) break;
   }
   return links;
@@ -402,7 +406,16 @@ function analyzePublicFlowPage(html, pageUrl) {
   return {
     pageTitle: title,
     pageUrl,
-    platform: isLink4mHost(new URL(pageUrl).hostname) ? { id: "link4m", name: "Link4m", role: "code_input", roleLabel: "Trang yêu cầu mã", path: new URL(pageUrl).pathname, message: "Theo quy tắc Link4m của dự án, nhóm tên miền link4m.* được phân loại là trang yêu cầu nhập mã, không phải nguồn lấy mã. Đây là phân loại theo tên miền; nội dung trang vẫn chỉ được phân tích ở mức HTML/văn bản công khai." } : null,
+    platform: isLink4mHost(new URL(pageUrl).hostname) ? {
+      id: "link4m",
+      name: "Link4m",
+      role: isLink4mCodeInputPage(pageUrl, html, visibleText) ? "code_input" : "platform_page",
+      roleLabel: isLink4mCodeInputPage(pageUrl, html, visibleText) ? "Trang có khả năng yêu cầu mã" : "Trang thuộc nền tảng Link4m",
+      path: new URL(pageUrl).pathname,
+      message: isLink4mCodeInputPage(pageUrl, html, visibleText)
+        ? "Trang được nhận diện là nơi có khả năng nhập mã dựa trên đường dẫn hoặc dấu hiệu công khai. Phân loại này không xác nhận mã hợp lệ."
+        : "Đã nhận diện tên miền thuộc nền tảng Link4m, nhưng chưa đủ bằng chứng để kết luận đây là trang nhập mã. Trang chủ, đăng nhập/đăng ký và trang thông tin không bị gắn nhãn nhập mã."
+    } : null,
     links: extractFlowLinks(html, pageUrl),
     buttons,
     timers,
@@ -417,18 +430,42 @@ function isLink4mHost(hostname) {
   return /^(?:[a-z0-9-]+\.)*link4m\.[a-z]{2,}(?:\.[a-z]{2,})?$/.test(host);
 }
 
+// A Link4m hostname identifies the platform, not automatically the page's role.
+// Code-input classification needs a likely /go/ route or explicit public form/text evidence.
+function isLink4mCodeInputPage(pageUrl, html = "", visibleText = "") {
+  let page;
+  try { page = new URL(pageUrl); } catch { return false; }
+  if (!isLink4mHost(page.hostname)) return false;
+
+  const path = page.pathname.toLowerCase();
+  if (/^\/(?:auth(?:\/|$)|payout-rates(?:\.html)?$|contact(?:\.html)?$|about(?:\.html)?$|privacy(?:\.html)?$|terms(?:\.html)?$|faq(?:\.html)?$|help(?:\.html)?$)/i.test(path)) {
+    return false;
+  }
+
+  if (/^\/go\/(?:[^/]+)?$/i.test(path) && path !== "/go/") return true;
+
+  const formFields = /<(?:input|textarea)\b[^>]*(?:name|id|placeholder|aria-label)\s*=\s*["'][^"']*(?:code|key|access|password|voucher|coupon|mã|ma)[^"']*["'][^>]*>/i.test(html);
+  const codePrompt = /(?:enter|paste|submit)\s+(?:the\s+)?(?:access\s+)?(?:code|key)|(?:nhập|dán)\s+(?:mã|code|key)|mã\s+(?:truy cập|mở khóa)|access\s+code|unlock\s+(?:the\s+)?(?:page|content)/i.test(visibleText);
+  return formFields || codePrompt;
+}
+
 function getPlatformGuidance(inputUrl, finalUrl, hops) {
   const input = new URL(inputUrl);
   if (!isLink4mHost(input.hostname)) return null;
 
   const final = new URL(finalUrl);
   const stillOnLink4m = isLink4mHost(final.hostname);
+  const likelyCodeInput = stillOnLink4m && isLink4mCodeInputPage(finalUrl);
   return {
     id: "link4m",
     name: "Link4m",
-    status: stillOnLink4m ? "manual_required" : "public_redirect_resolved",
+    status: stillOnLink4m ? (likelyCodeInput ? "manual_required" : "platform_page") : "public_redirect_resolved",
+    role: stillOnLink4m ? (likelyCodeInput ? "code_input" : "platform_page") : null,
+    roleLabel: stillOnLink4m ? (likelyCodeInput ? "Trang có khả năng yêu cầu mã" : "Trang thuộc nền tảng Link4m") : null,
     message: stillOnLink4m
-      ? "Đã nhận diện nhóm tên miền Link4m. Theo quy tắc của dự án, đây là trang yêu cầu nhập mã, không phải nguồn lấy mã. Link Unlocker không bỏ qua quảng cáo bắt buộc, CAPTCHA hoặc điều kiện truy cập."
+      ? (likelyCodeInput
+        ? "Đã nhận diện trang Link4m có khả năng yêu cầu nhập mã. Công cụ chỉ phân loại theo đường dẫn công khai; không bỏ qua CAPTCHA, quảng cáo bắt buộc hoặc điều kiện truy cập."
+        : "Đã nhận diện tên miền thuộc nền tảng Link4m, nhưng chưa đủ bằng chứng để kết luận đây là trang nhập mã.")
       : "Đã nhận diện Link4m và đọc được URL chuyển hướng công khai. Điều này chỉ xác nhận đích chuyển hướng, không xác nhận đã lấy được mã truy cập.",
     redirects: hops
   };
