@@ -102,3 +102,13 @@ No API keys or secrets are required for this version.
 - Marks discovered links on recognized Link4m domains as code-input destinations in the frontend.
 - This is a domain-based workflow classification, not proof that every page is currently reachable or that a code can be retrieved. Non-Link4m pages remain unclassified unless their public content provides other evidence.
 - Static HTML analysis and all existing security limits remain unchanged. No CAPTCHA, timer, mandatory-ad, login, or access-control bypass is added.
+
+
+## Version 1.7 – Link4m page-role classification
+
+- Separates recognition of a Link4m hostname from classification of a page's role.
+- A page is labeled as a likely code-input page only when its public path resembles a Link4m `/go/<id>` page or its static HTML/text contains relevant code-entry form fields or prompts.
+- Homepage, authentication, payout, contact, about, privacy, terms, FAQ, and help paths are not classified as code-input pages.
+- Discovered links to Link4m utility pages are labeled as Link4m platform pages with unknown role, not as code-input destinations.
+- Classification is heuristic and does not establish that a page requires a code or that any code is valid.
+- Existing static-only analysis, URL validation, size/time limits, rate limiting, CORS, logging, and access-control boundaries remain unchanged.
