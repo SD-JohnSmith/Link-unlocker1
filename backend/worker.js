@@ -282,7 +282,7 @@ function decodeHtmlEntities(value) {
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
-    .replace(/&#(x[0-9a-f]+|\\d+);/gi, (whole, code) => {
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (whole, code) => {
       const number = code[0].toLowerCase() === "x" ? parseInt(code.slice(1), 16) : parseInt(code, 10);
       if (!Number.isFinite(number) || number < 0 || number > 0x10ffff || (number >= 0xd800 && number <= 0xdfff)) return " ";
       try { return String.fromCodePoint(number); } catch { return " "; }
@@ -290,33 +290,33 @@ function decodeHtmlEntities(value) {
 }
 
 function extractPageTitle(html) {
-  const match = html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i);
-  return match ? decodeHtmlEntities(match[1].replace(/<[^>]+>/g, " ")).replace(/\\s+/g, " ").trim().slice(0, 120) : "";
+  const match = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  return match ? decodeHtmlEntities(match[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 120) : "";
 }
 
 function findCreatorKeys(html) {
   const visibleText = decodeHtmlEntities(
     html
-      .replace(/<!--[\\s\\S]*?-->/g, " ")
-      .replace(/<(script|style|template|noscript)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ")
-      .replace(/<(?:br|\\/p|\\/div|\\/li|\\/section|\\/article|\\/h[1-6]|\\/tr|\\/td|\\/th)\\b[^>]*>/gi, "\\n")
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<(script|style|template|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<(?:br|\/p|\/div|\/li|\/section|\/article|\/h[1-6]|\/tr|\/td|\/th)\b[^>]*>/gi, "\n")
       .replace(/<[^>]+>/g, " ")
-  ).replace(/[ \\t]+/g, " ").replace(/\\s*\\n\\s*/g, "\\n").replace(/\\n{2,}/g, "\\n").trim();
+  ).replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").replace(/\n{2,}/g, "\n").trim();
 
-  const label = "(?:creator\\s+key|access\\s+code|passcode|password|voucher\\s+code|coupon\\s+code|mã(?:\\s+(?:truy\\s+cập|mở\\s+khóa|mở\\s+khoá|khóa|khoá))?|key|code)";
+  const label = "(?:creator\s+key|access\s+code|passcode|password|voucher\s+code|coupon\s+code|mã(?:\s+(?:truy\s+cập|mở\s+khóa|mở\s+khoá|khóa|khoá))?|key|code)";
   const value = "([A-Za-z0-9][A-Za-z0-9_-]{3,63})";
   const patterns = [
-    { regex: new RegExp("(" + label + ")\\s*(?::|：|=|–|-)\\s*" + value, "gi"), confidence: "Cao" },
-    { regex: new RegExp("(" + label + ")\\s+(?:is|là)\\s+" + value, "gi"), confidence: "Cao" },
-    { regex: new RegExp("(" + label + ")\\s*\\n\\s*" + value, "gi"), confidence: "Cao" },
-    { regex: new RegExp("\\b(KEY|CODE)\\s+" + value + "\\b", "gi"), confidence: "Trung bình" }
+    { regex: new RegExp("(" + label + ")\s*(?::|：|=|–|-)\s*" + value, "gi"), confidence: "Cao" },
+    { regex: new RegExp("(" + label + ")\s+(?:is|là)\s+" + value, "gi"), confidence: "Cao" },
+    { regex: new RegExp("(" + label + ")\s*\n\s*" + value, "gi"), confidence: "Cao" },
+    { regex: new RegExp("\b(KEY|CODE)\s+" + value + "\b", "gi"), confidence: "Trung bình" }
   ];
 
   const matches = [];
   const seen = new Set();
   for (const pattern of patterns) {
     for (const match of visibleText.matchAll(pattern.regex)) {
-      const labelText = (match[1] || "").replace(/\\s+/g, " ").trim();
+      const labelText = (match[1] || "").replace(/\s+/g, " ").trim();
       const code = match[2];
       if (!code || seen.has(code.toLowerCase())) continue;
       seen.add(code.toLowerCase());
@@ -325,7 +325,7 @@ function findCreatorKeys(html) {
       matches.push({
         value: code,
         label: labelText,
-        context: visibleText.slice(from, to).replace(/\\s+/g, " ").trim(),
+        context: visibleText.slice(from, to).replace(/\s+/g, " ").trim(),
         confidence: pattern.confidence
       });
       if (matches.length >= 10) return matches;
