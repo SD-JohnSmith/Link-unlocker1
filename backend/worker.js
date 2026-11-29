@@ -303,13 +303,11 @@ function findCreatorKeys(html) {
       .replace(/<[^>]+>/g, " ")
   ).replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").replace(/\n{2,}/g, "\n").trim();
 
-  const label = "(?:creator\s+key|access\s+code|passcode|password|voucher\s+code|coupon\s+code|mã(?:\s+(?:truy\s+cập|mở\s+khóa|mở\s+khoá|khóa|khoá))?|key|code)";
-  const value = "([A-Za-z0-9][A-Za-z0-9_-]{3,63})";
   const patterns = [
-    { regex: new RegExp("(" + label + ")\s*(?::|：|=|–|-)\s*" + value, "gi"), confidence: "Cao" },
-    { regex: new RegExp("(" + label + ")\s+(?:is|là)\s+" + value, "gi"), confidence: "Cao" },
-    { regex: new RegExp("(" + label + ")\s*\n\s*" + value, "gi"), confidence: "Cao" },
-    { regex: new RegExp("\b(KEY|CODE)\s+" + value + "\b", "gi"), confidence: "Trung bình" }
+    { regex: /((?:creator\s+key|access\s+code|passcode|password|voucher\s+code|coupon\s+code|mã(?:\s+(?:truy\s+cập|mở\s+khóa|mở\s+khoá|khóa|khoá))?|key|code))\s*(?::|：|=|–|-)\s*([A-Za-z0-9][A-Za-z0-9_-]{3,63})/gi, confidence: "Cao" },
+    { regex: /((?:creator\s+key|access\s+code|passcode|password|voucher\s+code|coupon\s+code|mã(?:\s+(?:truy\s+cập|mở\s+khóa|mở\s+khoá|khóa|khoá))?|key|code))\s+(?:is|là)\s+([A-Za-z0-9][A-Za-z0-9_-]{3,63})/gi, confidence: "Cao" },
+    { regex: /((?:creator\s+key|access\s+code|passcode|password|voucher\s+code|coupon\s+code|mã(?:\s+(?:truy\s+cập|mở\s+khóa|mở\s+khoá|khóa|khoá))?|key|code))\s*\n\s*([A-Za-z0-9][A-Za-z0-9_-]{3,63})/gi, confidence: "Cao" },
+    { regex: /\b(KEY|CODE)\s+([A-Za-z0-9][A-Za-z0-9_-]{3,63})\b/gi, confidence: "Trung bình" }
   ];
 
   const matches = [];
