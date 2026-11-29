@@ -194,8 +194,38 @@ function renderFlowResult(data) {
   el.append(title);
 
   const summary = document.createElement("p");
-  summary.textContent = "Đã phân tích HTML tĩnh công khai. Không thực thi mã JavaScript của trang.";
+  summary.textContent = "Đã phân tích HTML tĩnh công khai. Vai trò trang nguồn được tách riêng với vai trò của các liên kết đích; không thực thi mã JavaScript của trang.";
   el.append(summary);
+
+  const source = document.createElement("section");
+  source.className = "platform-guidance";
+  const sourceHeading = document.createElement("b");
+  sourceHeading.textContent = "Vai trò trang nguồn: Trang nguồn";
+  const sourceDetail = document.createElement("p");
+  sourceDetail.textContent = (a.pageUrl || a.sourcePage?.url || "") + (a.pageTitle ? " · " + a.pageTitle : "");
+  source.append(sourceHeading, sourceDetail);
+  if (a.platform && a.platform.id === "link4m") {
+    const platformDetail = document.createElement("p");
+    platformDetail.textContent = "Nền tảng của chính trang nguồn: " + (a.platform.roleLabel || "Link4m") + ". " + a.platform.message;
+    source.append(platformDetail);
+  }
+  el.append(source);
+
+  if (Array.isArray(a.flowGuidance) && a.flowGuidance.length) {
+    const guidanceTitle = document.createElement("h3");
+    guidanceTitle.className = "flow-section-title";
+    guidanceTitle.textContent = "Bước tiếp theo trên trang chính thức";
+    el.append(guidanceTitle);
+    const guidanceList = document.createElement("ul");
+    guidanceList.className = "flow-list";
+    a.flowGuidance.forEach(step => {
+      const li = document.createElement("li");
+      li.textContent = step.instruction;
+      guidanceList.append(li);
+    });
+    el.append(guidanceList);
+  }
+
   if (a.platform && a.platform.id === "link4m") {
     const platformNote = document.createElement("p");
     platformNote.className = "result-disclaimer";
@@ -248,19 +278,19 @@ function renderFlowResult(data) {
     li.textContent = names[signal] || signal;
   });
   addSection("Nút hoặc điều khiển được nhận diện", a.buttons, (li, label) => { li.textContent = label; });
-  addSection("Liên kết công khai tìm thấy", a.links, (li, item) => {
+  addSection("Liên kết đích được phát hiện (phân loại riêng)", a.links, (li, item) => {
     const link = document.createElement("a");
     link.href = item.href;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = item.label + (item.platformRole === "code_input" ? " — Có khả năng là trang nhập mã" : item.platformRole === "link4m_platform" ? " — Trang thuộc Link4m (chưa xác định vai trò)" : "") + " — " + item.href;
+    link.textContent = item.label + " — " + (item.roleLabel || (item.platformRole === "code_input" ? "Đích có khả năng là trang nhập mã" : item.platformRole === "link4m_platform" ? "Đích thuộc Link4m, chưa rõ vai trò" : "Liên kết đích")) + " — " + item.href;
     li.append(link);
     li.append(makeCopyButton(item.href, "Sao chép URL"));
   });
 
   if ((!a.matches || !a.matches.length) && (!a.links || !a.links.length)) {
     const note = document.createElement("p");
-    note.textContent = "Chưa tìm thấy mã hoặc liên kết phù hợp trong HTML tĩnh. Nội dung có thể được tạo động hoặc yêu cầu thao tác chính thức trên trang.";
+    note.textContent = "Chưa tìm thấy mã hoặc liên kết đích phù hợp trong HTML tĩnh. Nội dung có thể được tạo động hoặc chỉ xuất hiện sau bước chính thức trên trang.";
     el.append(note);
   }
   if (a.textPreview) {
