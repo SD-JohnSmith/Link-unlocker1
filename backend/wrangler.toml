@@ -2,3 +2,22 @@ name = "link-unlocker-api"
 main = "worker.js"
 compatibility_date = "2026-11-29"
 workers_dev = true
+
+[[ratelimits]]
+name = "LINK_UNLOCKER_LIMITER"
+namespace_id = "1101"
+simple = { limit = 30, period = 60 }
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.05
