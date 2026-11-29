@@ -332,6 +332,80 @@ function findCreatorKeys(html) {
   return matches;
 }
 
+
+function extractFlowLinks(html, pageUrl) {
+  const links = [];
+  const seen = new Set();
+  const anchorPattern = /<a\\b([^>]*?)>([\\s\\S]*?)<\\/a>/gi;
+  for (const match of html.matchAll(anchorPattern)) {
+    const attrs = match[1] || "";
+    const hrefMatch = attrs.match(/\\bhref\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i);
+    if (!hrefMatch) continue;
+    const rawHref = decodeHtmlEntities(hrefMatch[1] || hrefMatch[2] || hrefMatch[3] || "").trim();
+    if (!rawHref || /^(?:javascript|data|mailto|tel):/i.test(rawHref)) continue;
+    let target;
+    try { target = new URL(rawHref, pageUrl); } catch { continue; }
+    if (!ALLOWED_PROTOCOLS.has(target.protocol) || target.username || target.password) continue;
+    target.hash = "";
+    const href = target.toString();
+    if (seen.has(href)) continue;
+    seen.add(href);
+    const label = decodeHtmlEntities((match[2] || "").replace(/<[^>]+>/g, " ")).replace(/\\s+/g, " ").trim().slice(0, 120);
+    links.push({ href, label: label || "Liên kết không có nhãn" });
+    if (links.length >= 30) break;
+  }
+  return links;
+}
+
+function analyzePublicFlowPage(html, pageUrl) {
+  const title = extractPageTitle(html);
+  const visibleText = decodeHtmlEntities(
+    html.replace(/<!--[\\s\\S]*?-->/g, " ")
+      .replace(/<(script|style|template|noscript)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ")
+      .replace(/<(?:br|\\/p|\\/div|\\/li|\\/section|\\/article|\\/h[1-6])\\b[^>]*>/gi, "\\n")
+      .replace(/<[^>]+>/g, " ")
+  ).replace(/[ \\t]+/g, " ").replace(/\\s*\\n\\s*/g, "\\n").replace(/\\n{2,}/g, "\\n").trim();
+
+  const timers = [];
+  const timerPattern = /(?:\\b(\\d{1,3})\\s*(?:seconds?|secs?|giây|s)\\b|\\b(?:wait|waiting|đợi|chờ)\\s*(?:for\\s*)?(\\d{1,3})\\s*(?:seconds?|secs?|giây|s)\\b)/gi;
+  for (const match of visibleText.matchAll(timerPattern)) {
+    const seconds = Number(match[1] || match[2]);
+    if (seconds > 0 && seconds <= 3600 && !timers.includes(seconds)) timers.push(seconds);
+    if (timers.length >= 8) break;
+  }
+
+  const signals = [];
+  const checks = [
+    ["captcha", /captcha|recaptcha|hcaptcha|verify you are human|xác minh bạn là người/i],
+    ["ad_or_task", /mandatory ad|complete the task|visit a website|click any link|quảng cáo bắt buộc|hoàn thành nhiệm vụ|bấm vào link bất kỳ/i],
+    ["login_or_access", /sign in|log in|login|password required|đăng nhập|mật khẩu|access denied/i],
+    ["scroll_instruction", /scroll (?:up|down)|keep scrolling|cuộn (?:lên|xuống)|kéo (?:lên|xuống)/i]
+  ];
+  for (const [id, pattern] of checks) if (pattern.test(visibleText) || (id === "captcha" && /captcha|recaptcha|hcaptcha/i.test(html))) signals.push(id);
+
+  const buttons = [];
+  const buttonPattern = /<(?:button|input)\\b([^>]*)>(?:([\\s\\S]*?)<\\/button>)?/gi;
+  for (const match of html.matchAll(buttonPattern)) {
+    const attrs = match[1] || "";
+    const value = (attrs.match(/\\bvalue\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i) || []);
+    const label = decodeHtmlEntities((match[2] || value[1] || value[2] || value[3] || attrs.match(/\\baria-label\\s*=\\s*(?:"([^"]*)"|'([^']*)')/i)?.[1] || "").replace(/<[^>]+>/g, " ")).replace(/\\s+/g, " ").trim();
+    if (label && !buttons.includes(label)) buttons.push(label.slice(0, 100));
+    if (buttons.length >= 20) break;
+  }
+
+  const keys = findCreatorKeys(html);
+  return {
+    pageTitle: title,
+    pageUrl,
+    links: extractFlowLinks(html, pageUrl),
+    buttons,
+    timers,
+    signals,
+    matches: keys,
+    textPreview: visibleText.slice(0, 700)
+  };
+}
+
 function isLink4mHost(hostname) {
   const host = hostname.toLowerCase().replace(/\.$/, "");
   return host === "link4m.net" || host.endsWith(".link4m.net");
@@ -390,7 +464,7 @@ export default {
         response = new Response(null, { status: 204, headers: corsHeaders(origin) });
       } else if (request.method !== "POST") {
         throw new AppError("Chỉ hỗ trợ POST.", 405, "METHOD_NOT_ALLOWED");
-      } else if (!["/api/resolve", "/api/key"].includes(url.pathname)) {
+      } else if (!["/api/resolve", "/api/key", "/api/analyze"].includes(url.pathname)) {
         throw new AppError("Không tìm thấy endpoint.", 404, "NOT_FOUND");
       } else if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json")) {
         throw new AppError("Yêu cầu phải dùng Content-Type application/json.", 415, "UNSUPPORTED_MEDIA_TYPE");
@@ -406,7 +480,7 @@ export default {
           const result = await getRedirectTarget(body.url);
           const platform = getPlatformGuidance(body.url, result.finalUrl, result.hops);
           response = json({ ok: true, ...result, platform, requestId }, 200, origin);
-        } else {
+        } else if (url.pathname === "/api/key") {
           const html = await readPublicPage(body.url);
           const matches = findCreatorKeys(html);
           response = json({
@@ -415,6 +489,16 @@ export default {
             matches,
             pageTitle: extractPageTitle(html),
             source: "public-page",
+            requestId
+          }, 200, origin);
+        } else {
+          const html = await readPublicPage(body.url);
+          const analysis = analyzePublicFlowPage(html, body.url);
+          response = json({
+            ok: true,
+            analysis,
+            source: "public-static-html",
+            limitation: "Chỉ phân tích HTML/văn bản công khai; không chạy JavaScript, không hoàn thành bộ đếm, CAPTCHA, quảng cáo hoặc điều kiện truy cập.",
             requestId
           }, 200, origin);
         }
