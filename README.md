@@ -112,3 +112,13 @@ No API keys or secrets are required for this version.
 - Discovered links to Link4m utility pages are labeled as Link4m platform pages with unknown role, not as code-input destinations.
 - Classification is heuristic and does not establish that a page requires a code or that any code is valid.
 - Existing static-only analysis, URL validation, size/time limits, rate limiting, CORS, logging, and access-control boundaries remain unchanged.
+
+
+## Version 1.8 – Separate source-page and destination-link roles
+
+- The analyzer explicitly labels the submitted page as the **source page** and keeps its classification separate from all discovered destination links.
+- Each discovered link receives its own destination role: likely code-input destination, recognized Link4m destination with unknown role, or ordinary destination link.
+- A destination link's Link4m role is never copied onto the source page.
+- When static text suggests CAPTCHA, advertising/task, login/access, or scrolling steps, the response provides informational guidance for the user to continue only on the official page and then submit the next URL manually.
+- Signal detection remains heuristic. This version does not solve CAPTCHA, automate mandatory ads/tasks, log in, make payments, or bypass access controls.
+- Existing URL validation, content limits, timeouts, rate limiting, CORS, observability, and endpoints are preserved.
