@@ -60,6 +60,7 @@ No API keys or secrets are required for this version.
 ## Manual smoke tests
 
 - Existing demo page `test/creator-key-demo.html` should still return `DEMO2026`.
+- New fixture `test/creator-key-v12-demo.html` should return `DEMO2026`, `OPEN-2026`, `LINE2026`, and `VNM2026`; values inside script/style blocks must not appear.
 - A public page with `Access code: OPEN-2026` should return the value, label, context, and confidence.
 - A label on one line followed by a code on the next line should be detected.
 - Text inside script/style blocks should not be scanned.
