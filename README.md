@@ -65,3 +65,12 @@ No API keys or secrets are required for this version.
 - A label on one line followed by a code on the next line should be detected.
 - Text inside script/style blocks should not be scanned.
 - Resolver behavior, URL validation, redirect limit, rate limiting, and CORS should remain unchanged.
+
+
+## Version 1.3 – Link4m compatibility
+
+- The Link Resolver recognizes `link4m.net` and its subdomains.
+- If the ordinary public redirect ends on a non-Link4m destination, the response labels it as a publicly resolved redirect. This does not mean an access code has been obtained.
+- If the URL remains on Link4m, the frontend explains that the user may need to complete the site's official steps manually.
+- Link4m guidance is informational. The tool does not automate or bypass mandatory advertising, CAPTCHA, authentication, payment, tasks, or other access conditions.
+- Existing `/api/resolve` and `/api/key` behavior remains backward-compatible; the resolver adds an optional `platform` object for recognized Link4m URLs.
