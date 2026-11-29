@@ -356,7 +356,7 @@ function extractFlowLinks(html, pageUrl) {
     if (seen.has(href)) continue;
     seen.add(href);
     const label = decodeHtmlEntities((match[2] || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 120);
-    links.push({ href, label: label || "Liên kết không có nhãn" });
+    links.push({ href, label: label || "Liên kết không có nhãn", platformRole: isLink4mHost(target.hostname) ? "code_input" : null });
     if (links.length >= 30) break;
   }
   return links;
@@ -402,7 +402,7 @@ function analyzePublicFlowPage(html, pageUrl) {
   return {
     pageTitle: title,
     pageUrl,
-    platform: isLink4mHost(new URL(pageUrl).hostname) ? { id: "link4m", name: "Link4m", path: new URL(pageUrl).pathname, message: "Đã nhận diện theo tên miền Link4m; các đường dẫn khác nhau sau tên miền đều được phân tích nếu trang trả về HTML/văn bản công khai." } : null,
+    platform: isLink4mHost(new URL(pageUrl).hostname) ? { id: "link4m", name: "Link4m", role: "code_input", roleLabel: "Trang yêu cầu mã", path: new URL(pageUrl).pathname, message: "Theo quy tắc Link4m của dự án, nhóm tên miền link4m.* được phân loại là trang yêu cầu nhập mã, không phải nguồn lấy mã. Đây là phân loại theo tên miền; nội dung trang vẫn chỉ được phân tích ở mức HTML/văn bản công khai." } : null,
     links: extractFlowLinks(html, pageUrl),
     buttons,
     timers,
@@ -414,7 +414,7 @@ function analyzePublicFlowPage(html, pageUrl) {
 
 function isLink4mHost(hostname) {
   const host = hostname.toLowerCase().replace(/\.$/, "");
-  return host === "link4m.net" || host.endsWith(".link4m.net");
+  return /^(?:[a-z0-9-]+\\.)*link4m\\.[a-z]{2,}(?:\\.[a-z]{2,})?$/.test(host);
 }
 
 function getPlatformGuidance(inputUrl, finalUrl, hops) {
@@ -428,7 +428,7 @@ function getPlatformGuidance(inputUrl, finalUrl, hops) {
     name: "Link4m",
     status: stillOnLink4m ? "manual_required" : "public_redirect_resolved",
     message: stillOnLink4m
-      ? "Đã nhận diện Link4m. Liên kết vẫn ở trang Link4m; có thể cần hoàn thành các bước chính thức trên trang. Link Unlocker không bỏ qua quảng cáo bắt buộc, CAPTCHA hoặc điều kiện truy cập."
+      ? "Đã nhận diện nhóm tên miền Link4m. Theo quy tắc của dự án, đây là trang yêu cầu nhập mã, không phải nguồn lấy mã. Link Unlocker không bỏ qua quảng cáo bắt buộc, CAPTCHA hoặc điều kiện truy cập."
       : "Đã nhận diện Link4m và đọc được URL chuyển hướng công khai. Điều này chỉ xác nhận đích chuyển hướng, không xác nhận đã lấy được mã truy cập.",
     redirects: hops
   };
