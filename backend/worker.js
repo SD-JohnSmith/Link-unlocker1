@@ -1,11 +1,18 @@
 const MAX_REDIRECTS = 5;
 const MAX_BYTES = 800_000;
-const MAX_BODY_BYTES = 4_096;
+const MAX_REQUEST_BYTES = 4_096;
 const REQUEST_TIMEOUT_MS = 10_000;
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
-const ALLOWED_ORIGINS = new Set([
-  "https://sd-johnsmith.github.io"
-]);
+const ALLOWED_ORIGINS = new Set(["https://sd-johnsmith.github.io"]);
+
+class AppError extends Error {
+  constructor(message, status = 400, code = "BAD_REQUEST") {
+    super(message);
+    this.name = "AppError";
+    this.status = status;
+    this.code = code;
+  }
+}
 
 function corsHeaders(origin) {
   const headers = {
@@ -15,155 +22,275 @@ function corsHeaders(origin) {
     "Vary": "Origin",
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff"
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
   };
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     headers["Access-Control-Allow-Origin"] = origin;
   }
   return headers;
 }
-function json(data, status=200, origin=null) {
-  return new Response(JSON.stringify(data), {status, headers:corsHeaders(origin)});
-}
-function validateUrl(raw) {
-  let u;
-  try { u = new URL(raw); } catch { throw new Error("URL không hợp lệ."); }
-  if (!ALLOWED_PROTOCOLS.has(u.protocol)) throw new Error("Chỉ hỗ trợ HTTP và HTTPS.");
-  if (u.username || u.password) throw new Error("Không chấp nhận URL chứa thông tin đăng nhập.");
 
-  // URL.hostname is normalized by the URL parser, including many unusual IPv4 forms.
+function json(data, status = 200, origin = null, extraHeaders = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders(origin), ...extraHeaders }
+  });
+}
+
+function validateUrl(raw) {
+  if (typeof raw !== "string" || raw.length > 2_048) {
+    throw new AppError("URL không hợp lệ hoặc vượt quá 2048 ký tự.", 400, "INVALID_URL");
+  }
+
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new AppError("URL không hợp lệ.", 400, "INVALID_URL");
+  }
+
+  if (!ALLOWED_PROTOCOLS.has(u.protocol)) {
+    throw new AppError("Chỉ hỗ trợ HTTP và HTTPS.", 400, "INVALID_SCHEME");
+  }
+  if (u.username || u.password) {
+    throw new AppError("Không chấp nhận URL chứa thông tin đăng nhập.", 400, "URL_CREDENTIALS");
+  }
+
+  // Only standard web ports are accepted. URL normalizes default ports to an empty string.
+  if (u.port && !((u.protocol === "http:" && u.port === "80") ||
+                  (u.protocol === "https:" && u.port === "443"))) {
+    throw new AppError("Không hỗ trợ cổng kết nối tùy chỉnh.", 400, "UNSUPPORTED_PORT");
+  }
+
   const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   const blockedSuffixes = [
     ".localhost", ".local", ".internal", ".test", ".invalid",
     ".example", ".onion", ".arpa", ".home", ".lan"
   ];
+
   if (!host || host === "localhost" || host === "metadata" ||
       host === "metadata.google.internal" || host === "169.254.169.254" ||
       blockedSuffixes.some(suffix => host.endsWith(suffix))) {
-    throw new Error("Địa chỉ máy chủ nội bộ hoặc tên miền đặc biệt không được phép.");
+    throw new AppError("Địa chỉ máy chủ nội bộ hoặc tên miền đặc biệt không được phép.", 400, "BLOCKED_HOST");
   }
 
-  // Reject all literal IP addresses (public or private), IPv6, and numeric host forms.
-  if (host.includes(":") || /^\d+(?:\.\d+){0,3}$/.test(host) ||
-      /^0x[0-9a-f]+$/i.test(host) || /^0[0-7]+$/.test(host)) {
-    throw new Error("Không chấp nhận địa chỉ IP hoặc host dạng số.");
+  // Reject literal IP addresses and numeric host forms; this is not DNS pinning.
+  if ( host.includes(":") ||
+       /^\d+(?:\.\d+){0,3}$/.test(host) ||
+       /^0x[0-9a-f]+$/i.test(host) ||
+       /^0[0-7]+$/.test(host)) {
+    throw new AppError("Không chấp nhận địa chỉ IP hoặc host dạng số.", 400, "IP_LITERAL");
   }
+
   if (!host.includes(".") || host.length > 253 ||
       host.split(".").some(label => !label || label.length > 63 ||
         !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label))) {
-    throw new Error("Tên miền không hợp lệ.");
+    throw new AppError("Tên miền không hợp lệ.", 400, "INVALID_HOST");
   }
+
   return u;
 }
+
 function timeoutSignal() {
   return AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 }
+
+function timeoutError() {
+  return new AppError("Máy chủ nguồn phản hồi quá thời gian cho phép.", 504, "UPSTREAM_TIMEOUT");
+}
+
+async function fetchWithTimeout(url, options) {
+  try {
+    return await fetch(url, { ...options, signal: timeoutSignal() });
+  } catch (error) {
+    if (error && error.name === "TimeoutError") throw timeoutError();
+    throw new AppError("Không thể kết nối đến máy chủ nguồn.", 502, "UPSTREAM_CONNECTION");
+  }
+}
+
 async function getRedirectTarget(startUrl) {
-  let current = validateUrl(startUrl), hops = 0;
+  let current = validateUrl(startUrl);
+  let hops = 0;
+
   while (hops <= MAX_REDIRECTS) {
-    let response;
-    try {
-      response = await fetch(current.toString(), {
-        method: "GET",
-        redirect: "manual",
-        signal: timeoutSignal(),
-        headers: {"User-Agent":"LinkUnlocker/1.0","Range":"bytes=0-0"}
-      });
-    } catch {
-      throw new Error("Không thể kết nối hoặc yêu cầu đã hết thời gian chờ.");
-    }
-    if ([301,302,303,307,308].includes(response.status)) {
+    const response = await fetchWithTimeout(current.toString(), {
+      method: "GET",
+      redirect: "manual",
+      headers: {
+        "User-Agent": "LinkUnlocker/1.1",
+        "Range": "bytes=0-0"
+      }
+    });
+
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get("Location");
       await response.body?.cancel();
-      if (!location) throw new Error("Máy chủ chuyển hướng nhưng không cung cấp URL đích.");
-      current = validateUrl(new URL(location, current).toString());
+
+      if (!location) {
+        throw new AppError("Máy chủ chuyển hướng nhưng không cung cấp URL đích.", 502, "REDIRECT_WITHOUT_LOCATION");
+      }
+
+      let next;
+      try {
+        next = new URL(location, current).toString();
+      } catch {
+        throw new AppError("Máy chủ cung cấp URL chuyển hướng không hợp lệ.", 502, "INVALID_REDIRECT");
+      }
+
+      // Every redirect target is revalidated before the next fetch.
+      current = validateUrl(next);
       hops++;
       continue;
     }
+
     await response.body?.cancel();
-    if (response.status >= 400) throw new Error("Trang đích trả về HTTP " + response.status + ".");
-    return {finalUrl:current.toString(),hops};
+
+    if (response.status >= 400) {
+      throw new AppError("Trang đích trả về HTTP " + response.status + ".", 502, "UPSTREAM_HTTP_ERROR");
+    }
+
+    return { finalUrl: current.toString(), hops };
   }
-  throw new Error("Liên kết chuyển hướng quá số bước cho phép.");
+
+  throw new AppError("Liên kết chuyển hướng quá số bước cho phép.", 400, "REDIRECT_LIMIT");
 }
+
+async function readRequestBody(request) {
+  const declaredLength = request.headers.get("Content-Length");
+  if (declaredLength && Number(declaredLength) > MAX_REQUEST_BYTES) {
+    throw new AppError("Dữ liệu yêu cầu quá lớn.", 413, "REQUEST_TOO_LARGE");
+  }
+
+  if (!request.body) {
+    throw new AppError("JSON không hợp lệ.", 400, "INVALID_JSON");
+  }
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      total += value.byteLength;
+      if (total > MAX_REQUEST_BYTES) {
+        await reader.cancel();
+        throw new AppError("Dữ liệu yêu cầu quá lớn.", 413, "REQUEST_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    throw new AppError("JSON không hợp lệ.", 400, "INVALID_JSON");
+  }
+}
+
 async function readPublicPage(url) {
   const target = validateUrl(url);
-  let response;
-  try {
-    response = await fetch(target.toString(), {
-      redirect: "manual",
-      signal: timeoutSignal(),
-      headers: {"User-Agent":"LinkUnlocker/1.0","Accept":"text/html, text/plain;q=0.9"}
-    });
-  } catch {
-    throw new Error("Không thể kết nối hoặc yêu cầu đã hết thời gian chờ.");
-  }
-  if ([301,302,303,307,308].includes(response.status)) {
+  const response = await fetchWithTimeout(target.toString(), {
+    redirect: "manual",
+    headers: {
+      "User-Agent": "LinkUnlocker/1.1",
+      "Accept": "text/html, text/plain;q=0.9"
+    }
+  });
+
+  if ([301, 302, 303, 307, 308].includes(response.status)) {
     await response.body?.cancel();
-    throw new Error("Nguồn chuyển hướng. Hãy dùng URL trang công khai cuối cùng; công cụ không tự vượt chuỗi bảo vệ.");
+    throw new AppError(
+      "Nguồn chuyển hướng. Hãy dùng URL trang công khai cuối cùng; công cụ không tự vượt chuỗi bảo vệ.",
+      400,
+      "SOURCE_REDIRECT"
+    );
   }
+
   if (!response.ok) {
+    const status = response.status;
     await response.body?.cancel();
-    throw new Error("Không đọc được trang nguồn (HTTP " + response.status + ").");
+    throw new AppError("Không đọc được trang nguồn (HTTP " + status + ").", 502, "UPSTREAM_HTTP_ERROR");
   }
+
   const type = response.headers.get("Content-Type") || "";
   if (!/^text\/(?:html|plain)(?:\s*;|$)/i.test(type)) {
     await response.body?.cancel();
-    throw new Error("Nguồn không phải trang HTML hoặc văn bản công khai.");
+    throw new AppError("Nguồn không phải trang HTML hoặc văn bản công khai.", 415, "UNSUPPORTED_SOURCE_TYPE");
   }
+
   const length = Number(response.headers.get("Content-Length") || 0);
   if (length > MAX_BYTES) {
     await response.body?.cancel();
-    throw new Error("Trang nguồn vượt giới hạn dung lượng.");
+    throw new AppError("Trang nguồn vượt giới hạn dung lượng.", 413, "SOURCE_TOO_LARGE");
   }
+
   const reader = response.body?.getReader();
-  if (!reader) throw new Error("Không đọc được nội dung trang.");
+  if (!reader) {
+    throw new AppError("Không đọc được nội dung trang.", 502, "EMPTY_SOURCE");
+  }
+
   const chunks = [];
   let total = 0;
+
   try {
     while (true) {
-      const {done,value} = await reader.read();
+      const { done, value } = await reader.read();
       if (done) break;
+
       total += value.byteLength;
       if (total > MAX_BYTES) {
         await reader.cancel();
-        throw new Error("Trang nguồn vượt giới hạn dung lượng.");
+        throw new AppError("Trang nguồn vượt giới hạn dung lượng.", 413, "SOURCE_TOO_LARGE");
       }
       chunks.push(value);
     }
   } catch (error) {
-    if (error instanceof Error && error.message.includes("vượt giới hạn")) throw error;
-    throw new Error("Đọc trang thất bại hoặc đã hết thời gian chờ.");
+    if (error instanceof AppError) throw error;
+    if (error && error.name === "TimeoutError") throw timeoutError();
+    throw new AppError("Đọc trang thất bại hoặc đã hết thời gian chờ.", 502, "SOURCE_READ_FAILED");
   } finally {
     reader.releaseLock();
   }
+
   const bytes = new Uint8Array(total);
   let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk,offset); offset += chunk.length; }
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
   return new TextDecoder().decode(bytes);
 }
-async function readRequestBody(request) {
-  const length = Number(request.headers.get("Content-Length") || 0);
-  if (length > MAX_BODY_BYTES) throw new Error("Dữ liệu yêu cầu quá lớn.");
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) throw new Error("Dữ liệu yêu cầu quá lớn.");
-  try { return JSON.parse(text); } catch { throw new Error("JSON không hợp lệ."); }
-}
+
 function findCreatorKeys(html) {
   const text = html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ")
-    .replace(/<[^>]+>/g," ")
-    .replace(/&nbsp;|&#160;/gi," ")
-    .replace(/&amp;/gi,"&")
-    .replace(/&quot;/gi,'"')
-    .replace(/&#39;|&apos;/gi,"'")
-    .replace(/\s+/g," ");
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, " ");
+
   const found = [];
   const patterns = [
     /(?:creator\s*)?(?:key|code|password|mã|ma\s*khoá|ma\s*khoa)\s*[:：=\-]\s*([A-Za-z0-9_-]{4,64})/gi,
     /\b(?:KEY|CODE)\s+([A-Za-z0-9_-]{4,64})\b/g
   ];
+
   for (const pattern of patterns) {
     for (const match of text.matchAll(pattern)) {
       const value = match[1];
@@ -173,38 +300,99 @@ function findCreatorKeys(html) {
   }
   return found;
 }
+
+async function enforceRateLimit(request, env, pathname) {
+  if (!env.LINK_UNLOCKER_LIMITER) {
+    throw new AppError("Rate limiter chưa được cấu hình.", 503, "RATE_LIMIT_NOT_CONFIGURED");
+  }
+
+  const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+  const result = await env.LINK_UNLOCKER_LIMITER.limit({
+    key: clientIp + ":" + pathname
+  });
+
+  if (!result.success) {
+    throw new AppError(
+      "Bạn đã gửi quá nhiều yêu cầu. Vui lòng đợi khoảng một phút rồi thử lại.",
+      429,
+      "RATE_LIMITED"
+    );
+  }
+}
+
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
+    const startedAt = performance.now();
+    const requestId = crypto.randomUUID();
     const origin = request.headers.get("Origin");
-    if (origin && !ALLOWED_ORIGINS.has(origin)) {
-      return new Response(null, {status:403, headers:{"Vary":"Origin"}});
-    }
-    if (request.method === "OPTIONS") {
-      return new Response(null, {status:204, headers:corsHeaders(origin)});
-    }
-    if (request.method !== "POST") return json({ok:false,error:"Chỉ hỗ trợ POST."},405,origin);
     const url = new URL(request.url);
-    if (!["/api/resolve","/api/key"].includes(url.pathname)) {
-      return json({ok:false,error:"Không tìm thấy endpoint."},404,origin);
-    }
-    if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json")) {
-      return json({ok:false,error:"Yêu cầu phải dùng Content-Type application/json."},415,origin);
-    }
+    let response;
+
     try {
-      const body = await readRequestBody(request);
-      if (!body || typeof body.url !== "string" || body.url.length > 2048) {
-        return json({ok:false,error:"Vui lòng cung cấp URL hợp lệ (tối đa 2048 ký tự)."},400,origin);
+      if (origin && !ALLOWED_ORIGINS.has(origin)) {
+        throw new AppError("Nguồn yêu cầu không được phép.", 403, "ORIGIN_NOT_ALLOWED");
       }
-      if (url.pathname === "/api/resolve") {
-        const result = await getRedirectTarget(body.url);
-        return json({ok:true,...result},200,origin);
+
+      if (request.method === "OPTIONS") {
+        response = new Response(null, { status: 204, headers: corsHeaders(origin) });
+      } else if (request.method !== "POST") {
+        throw new AppError("Chỉ hỗ trợ POST.", 405, "METHOD_NOT_ALLOWED");
+      } else if (!["/api/resolve", "/api/key"].includes(url.pathname)) {
+        throw new AppError("Không tìm thấy endpoint.", 404, "NOT_FOUND");
+      } else if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json")) {
+        throw new AppError("Yêu cầu phải dùng Content-Type application/json.", 415, "UNSUPPORTED_MEDIA_TYPE");
+      } else {
+        await enforceRateLimit(request, env, url.pathname);
+        const body = await readRequestBody(request);
+
+        if (!body || typeof body.url !== "string" || body.url.length > 2_048) {
+          throw new AppError("Vui lòng cung cấp URL hợp lệ (tối đa 2048 ký tự).", 400, "INVALID_URL");
+        }
+
+        if (url.pathname === "/api/resolve") {
+          const result = await getRedirectTarget(body.url);
+          response = json({ ok: true, ...result, requestId }, 200, origin);
+        } else {
+          const html = await readPublicPage(body.url);
+          response = json({
+            ok: true,
+            keys: findCreatorKeys(html),
+            source: "public-page",
+            requestId
+          }, 200, origin);
+        }
       }
-      const html = await readPublicPage(body.url);
-      return json({ok:true,keys:findCreatorKeys(html),source:"public-page"},200,origin);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Không thể xử lý yêu cầu.";
-      const status = message === "JSON không hợp lệ." ? 400 : 400;
-      return json({ok:false,error:message},status,origin);
+      const appError = error instanceof AppError
+        ? error
+        : new AppError("Máy chủ gặp lỗi khi xử lý yêu cầu.", 500, "INTERNAL_ERROR");
+
+      if (appError.status >= 500) {
+        console.error(JSON.stringify({
+          event: "link_unlocker_error",
+          requestId,
+          path: url.pathname,
+          code: appError.code
+        }));
+      }
+
+      response = json({
+        ok: false,
+        error: appError.message,
+        code: appError.code,
+        requestId
+      }, appError.status, origin);
     }
+
+    console.log(JSON.stringify({
+      event: "link_unlocker_request",
+      requestId,
+      method: request.method,
+      path: url.pathname,
+      status: response.status,
+      durationMs: Math.round(performance.now() - startedAt)
+    }));
+
+    return response;
   }
 };
