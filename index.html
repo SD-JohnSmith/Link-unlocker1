@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="Link Unlocker - kiểm tra chuyển hướng liên kết và tìm mã công khai từ nguồn được creator cho phép.">
+  <title>Link Unlocker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Link Unlocker trang chủ"><span class="brand-mark">L</span><span>Link <b>Unlocker</b></span></a>
+    <div class="top-actions">
+      <button id="themeToggle" class="icon-button" type="button" aria-label="Đổi giao diện">☼</button>
+      <span class="version">BETA 1.0</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="eyebrow"><span class="status-dot"></span> SIMPLE LINK TOOLS</div>
+      <h1>Mở lối đến <span>liên kết</span> của bạn.</h1>
+      <p class="hero-copy">Kiểm tra URL đích của liên kết chuyển hướng và tìm mã được chia sẻ công khai từ nguồn creator cho phép.</p>
+    </section>
+
+    <section class="tool-grid">
+      <article class="panel">
+        <div class="panel-heading"><span class="tool-icon">↗</span><div><h2>Link Resolver</h2><p>Kiểm tra đích chuyển hướng HTTP/HTTPS</p></div></div>
+        <label for="linkInput">Dán liên kết cần kiểm tra</label>
+        <input id="linkInput" type="url" placeholder="https://example.com/short-link" autocomplete="url">
+        <button id="resolveBtn" class="primary-button" type="button">Kiểm tra liên kết <span>→</span></button>
+        <div id="resolveResult" class="result" aria-live="polite">Kết quả sẽ hiển thị tại đây.</div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-heading"><span class="tool-icon key-icon">⌘</span><div><h2>Creator Key</h2><p>Tìm mã trên trang công khai được cho phép</p></div></div>
+        <label for="keyInput">URL nguồn của creator</label>
+        <input id="keyInput" type="url" placeholder="https://creator.example/public-page" autocomplete="url">
+        <button id="keyBtn" class="primary-button" type="button">Tìm mã công khai <span>→</span></button>
+        <div id="keyResult" class="result" aria-live="polite">Chỉ tìm trong nội dung công khai mà bạn có quyền truy cập.</div>
+      </article>
+    </section>
+
+    <section class="notice">
+      <div class="notice-icon">ⓘ</div>
+      <div><b>Giới hạn an toàn</b><p>Link Unlocker chỉ kiểm tra chuyển hướng web thông thường và nội dung công khai/được creator cho phép. Công cụ không vượt CAPTCHA, quảng cáo bắt buộc, đăng nhập, thanh toán, paywall hoặc cơ chế bảo vệ; không lấy mã riêng tư.</p></div>
+    </section>
+
+    <section class="settings panel">
+      <div><h2>Kết nối máy chủ</h2><p>Nhập địa chỉ Cloudflare Worker sau khi triển khai backend.</p></div>
+      <label for="apiInput">Worker API URL</label>
+      <input id="apiInput" type="url" placeholder="https://ten-worker.ten-tai-khoan.workers.dev">
+      <button id="saveApiBtn" class="secondary-button" type="button">Lưu địa chỉ máy chủ</button>
+      <p id="apiStatus" class="small-status" aria-live="polite">Chưa cấu hình máy chủ.</p>
+    </section>
+
+    <footer><span>© 2026 Link Unlocker</span><span>Built for the open web · v1.0</span></footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
