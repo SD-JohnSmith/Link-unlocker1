@@ -1,8 +1,20 @@
 # Link Unlocker
 
-A small Vietnamese-first web tool for:
+A Vietnamese-first web tool for:
 - Resolving ordinary HTTP/HTTPS redirects.
-- Finding clearly labeled creator keys in public pages that the creator permits users to access.
+- Finding clearly labeled creator keys/codes in public static HTML or plain text that the creator permits users to access.
+- Showing the detected label, a short text context, and a heuristic match-confidence label.
+
+## Version 1.2
+
+### Creator Key improvements
+- Recognizes labels such as `KEY`, `CODE`, `CREATOR KEY`, `ACCESS CODE`, `PASSWORD`, `PASSCODE`, `VOUCHER CODE`, `COUPON CODE`, and common Vietnamese labels such as `Mã`, `Mã truy cập`, and `Mã mở khóa`.
+- Supports common separators (colon, equals, dash), short phrases such as "Access code is ...", and a label followed by a value on the next line.
+- Decodes common named and numeric HTML entities before scanning visible static text.
+- Returns backward-compatible `keys` plus richer `matches` containing the detected value, label, context excerpt, and heuristic confidence.
+- Frontend displays context, supports copying detected codes and destination URLs, and shows the request ID.
+
+**Confidence is heuristic, not proof that a code is valid.** The tool only identifies text that resembles a code next to a recognizable label. Users should verify it against the creator's own instructions.
 
 ## Safety and scope
 
@@ -10,16 +22,18 @@ This project does **not** bypass CAPTCHA, mandatory advertising steps, authentic
 
 The resolver follows ordinary HTTP redirects only. It applies URL checks, a redirect limit, a request timeout, and an approximate Cloudflare Rate Limiting binding. It is not a promise of compatibility with every short-link platform.
 
+Creator Key reads only returned static HTML/plain text. It does not execute JavaScript, access private/dynamic content, or follow source redirects automatically.
+
 ## Security notes and limitations
 
 - Literal IP addresses, local/special hostnames, credentials in URLs, and non-standard ports are rejected.
-- Each redirect target is validated before the next request.
+- Each redirect target is validated before the next fetch.
 - Request JSON and downloaded source content are size-limited and streamed.
 - Rate limiting is approximate and enforced independently in Cloudflare locations. It is an abuse-reduction control, not a strict global quota.
 - Standard Worker fetch does not provide this application with DNS pinning or a complete way to verify every resolved destination IP. DNS rebinding / SSRF risk is therefore reduced but **not eliminated**. Do not treat this public URL-fetching Worker as a fully isolated production fetch service.
 - CORS is a browser-origin control, not API authentication. Non-browser clients may still call the public endpoint.
 - Monitoring logs request IDs, route, status, and duration. It intentionally avoids logging submitted URLs or source-page content.
-- Creator Key only scans returned static HTML/plain text. It does not execute page JavaScript or access private/dynamic content.
+- Match-confidence labels are heuristic and must not be interpreted as validation of a code.
 
 ## Structure
 
@@ -42,3 +56,11 @@ The Rate Limiting binding is named `LINK_UNLOCKER_LIMITER` and applies an approx
 Once deployed, paste the Worker `workers.dev` URL into the frontend's **Kết nối máy chủ** section.
 
 No API keys or secrets are required for this version.
+
+## Manual smoke tests
+
+- Existing demo page `test/creator-key-demo.html` should still return `DEMO2026`.
+- A public page with `Access code: OPEN-2026` should return the value, label, context, and confidence.
+- A label on one line followed by a code on the next line should be detected.
+- Text inside script/style blocks should not be scanned.
+- Resolver behavior, URL validation, redirect limit, rate limiting, and CORS should remain unchanged.
