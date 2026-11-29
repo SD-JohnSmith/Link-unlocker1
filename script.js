@@ -58,6 +58,16 @@ function renderResolveResult(data) {
   const hops = document.createElement("p");
   hops.textContent = "Số lần chuyển hướng: " + data.hops;
   el.append(hops);
+  if (data.platform && data.platform.id === "link4m") {
+    const guidance = document.createElement("section");
+    guidance.className = "platform-guidance" + (data.platform.status === "manual_required" ? " manual" : " resolved");
+    const title = document.createElement("b");
+    title.textContent = "Nhận diện nền tảng: " + data.platform.name;
+    const detail = document.createElement("p");
+    detail.textContent = data.platform.message;
+    guidance.append(title, detail);
+    el.append(guidance);
+  }
   addRequestId(el, data.requestId);
 }
 function renderKeyResult(data) {
