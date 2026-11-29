@@ -118,7 +118,7 @@ async function getRedirectTarget(startUrl) {
       method: "GET",
       redirect: "manual",
       headers: {
-        "User-Agent": "LinkUnlocker/1.1",
+        "User-Agent": "LinkUnlocker/1.2",
         "Range": "bytes=0-0"
       }
     });
@@ -205,7 +205,7 @@ async function readPublicPage(url) {
   const response = await fetchWithTimeout(target.toString(), {
     redirect: "manual",
     headers: {
-      "User-Agent": "LinkUnlocker/1.1",
+      "User-Agent": "LinkUnlocker/1.2",
       "Accept": "text/html, text/plain;q=0.9"
     }
   });
@@ -274,33 +274,65 @@ async function readPublicPage(url) {
   return new TextDecoder().decode(bytes);
 }
 
-function findCreatorKeys(html) {
-  const text = html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
+function decodeHtmlEntities(value) {
+  return value
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/\s+/g, " ");
-
-  const found = [];
-  const patterns = [
-    /(?:creator\s*)?(?:key|code|password|mã|ma\s*khoá|ma\s*khoa)\s*[:：=\-]\s*([A-Za-z0-9_-]{4,64})/gi,
-    /\b(?:KEY|CODE)\s+([A-Za-z0-9_-]{4,64})\b/g
-  ];
-
-  for (const pattern of patterns) {
-    for (const match of text.matchAll(pattern)) {
-      const value = match[1];
-      if (value && !found.includes(value)) found.push(value);
-      if (found.length >= 10) return found;
-    }
-  }
-  return found;
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(x[0-9a-f]+|\\d+);/gi, (whole, code) => {
+      const number = code[0].toLowerCase() === "x" ? parseInt(code.slice(1), 16) : parseInt(code, 10);
+      if (!Number.isFinite(number) || number < 0 || number > 0x10ffff || (number >= 0xd800 && number <= 0xdfff)) return " ";
+      try { return String.fromCodePoint(number); } catch { return " "; }
+    });
 }
 
+function extractPageTitle(html) {
+  const match = html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i);
+  return match ? decodeHtmlEntities(match[1].replace(/<[^>]+>/g, " ")).replace(/\\s+/g, " ").trim().slice(0, 120) : "";
+}
+
+function findCreatorKeys(html) {
+  const visibleText = decodeHtmlEntities(
+    html
+      .replace(/<!--[\\s\\S]*?-->/g, " ")
+      .replace(/<(script|style|template|noscript)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ")
+      .replace(/<(?:br|\\/p|\\/div|\\/li|\\/section|\\/article|\\/h[1-6]|\\/tr|\\/td|\\/th)\\b[^>]*>/gi, "\\n")
+      .replace(/<[^>]+>/g, " ")
+  ).replace(/[ \\t]+/g, " ").replace(/\\s*\\n\\s*/g, "\\n").replace(/\\n{2,}/g, "\\n").trim();
+
+  const label = "(?:creator\\s+key|access\\s+code|passcode|password|voucher\\s+code|coupon\\s+code|mã(?:\\s+(?:truy\\s+cập|mở\\s+khóa|mở\\s+khoá|khóa|khoá))?|key|code)";
+  const value = "([A-Za-z0-9][A-Za-z0-9_-]{3,63})";
+  const patterns = [
+    { regex: new RegExp("(" + label + ")\\s*(?::|：|=|–|-)\\s*" + value, "gi"), confidence: "Cao" },
+    { regex: new RegExp("(" + label + ")\\s+(?:is|là)\\s+" + value, "gi"), confidence: "Cao" },
+    { regex: new RegExp("(" + label + ")\\s*\\n\\s*" + value, "gi"), confidence: "Cao" },
+    { regex: new RegExp("\\b(KEY|CODE)\\s+" + value + "\\b", "gi"), confidence: "Trung bình" }
+  ];
+
+  const matches = [];
+  const seen = new Set();
+  for (const pattern of patterns) {
+    for (const match of visibleText.matchAll(pattern.regex)) {
+      const labelText = (match[1] || "").replace(/\\s+/g, " ").trim();
+      const code = match[2];
+      if (!code || seen.has(code.toLowerCase())) continue;
+      seen.add(code.toLowerCase());
+      const from = Math.max(0, match.index - 42);
+      const to = Math.min(visibleText.length, match.index + match[0].length + 48);
+      matches.push({
+        value: code,
+        label: labelText,
+        context: visibleText.slice(from, to).replace(/\\s+/g, " ").trim(),
+        confidence: pattern.confidence
+      });
+      if (matches.length >= 10) return matches;
+    }
+  }
+  return matches;
+}
 async function enforceRateLimit(request, env, pathname) {
   if (!env.LINK_UNLOCKER_LIMITER) {
     throw new AppError("Rate limiter chưa được cấu hình.", 503, "RATE_LIMIT_NOT_CONFIGURED");
@@ -354,9 +386,12 @@ export default {
           response = json({ ok: true, ...result, requestId }, 200, origin);
         } else {
           const html = await readPublicPage(body.url);
+          const matches = findCreatorKeys(html);
           response = json({
             ok: true,
-            keys: findCreatorKeys(html),
+            keys: matches.map(match => match.value),
+            matches,
+            pageTitle: extractPageTitle(html),
             source: "public-page",
             requestId
           }, 200, origin);
